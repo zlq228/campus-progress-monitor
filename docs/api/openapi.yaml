@@ -1,0 +1,1261 @@
+openapi: 3.0.3
+info:
+  title: 秋招进度监控本机接口
+  version: 0.1.0
+  description: 本机个人投递监控接口。小红书已实现采集 Adapter，其余三家返回未接入。X-Monitor-Request配合Host/Origin检查，页面同源使用。
+servers:
+- url: http://127.0.0.1:18080/api/v1
+paths:
+  /system/health:
+    get:
+      summary: 进程健康，不代表官网采集正常
+      operationId: getHealth
+      x-implementation-status: implemented
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        default:
+          $ref: '#/components/responses/Problem'
+  /dashboard:
+    get:
+      summary: 本机看板统计
+      operationId: getDashboard
+      x-implementation-status: implemented
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+        default:
+          $ref: '#/components/responses/Problem'
+  /platforms:
+    get:
+      summary: 平台接入与检查状态
+      operationId: listPlatforms
+      x-implementation-status: implemented
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformList'
+        default:
+          $ref: '#/components/responses/Problem'
+  /platforms/{platformId}/checks:
+    post:
+      summary: 异步提交检查；已有活动任务时复用
+      operationId: submitCheck
+      x-implementation-status: implemented
+      responses:
+        '202':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckAccepted'
+        default:
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '429':
+          description: 请求冷却或队列已满
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: platformId
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - xiaohongshu
+          - alibaba
+          - kuaishou
+          - huawei
+        description: ''
+      - $ref: '#/components/parameters/RequestMarker'
+  /check-runs/{checkRunId}:
+    get:
+      summary: 读取检查任务
+      operationId: getCheckRun
+      x-implementation-status: implemented
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckRun'
+        default:
+          $ref: '#/components/responses/Problem'
+      parameters:
+      - name: checkRunId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: ''
+  /platforms/{platformId}/login-sessions:
+    post:
+      summary: 打开本机官网登录窗口，不接收密码
+      operationId: startLogin
+      x-implementation-status: implemented
+      responses:
+        '202':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginSession'
+        default:
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '429':
+          description: 请求冷却或队列已满
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: platformId
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - xiaohongshu
+          - alibaba
+          - kuaishou
+          - huawei
+        description: ''
+      - $ref: '#/components/parameters/RequestMarker'
+  /login-sessions/{loginSessionId}:
+    get:
+      summary: 读取登录会话
+      operationId: getLoginSession
+      x-implementation-status: implemented
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginSession'
+        default:
+          $ref: '#/components/responses/Problem'
+      parameters:
+      - name: loginSessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: ''
+  /login-sessions/{loginSessionId}/verify:
+    post:
+      summary: 异步核验官网登录状态
+      operationId: verifyLogin
+      x-implementation-status: implemented
+      responses:
+        '202':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginSession'
+        default:
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '429':
+          description: 请求冷却或队列已满
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: loginSessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: ''
+      - $ref: '#/components/parameters/RequestMarker'
+  /login-sessions/{loginSessionId}/cancel:
+    post:
+      summary: 取消本次窗口，不清除已有浏览器配置
+      operationId: cancelLogin
+      x-implementation-status: implemented
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginSession'
+        default:
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '429':
+          description: 请求冷却或队列已满
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: loginSessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: ''
+      - $ref: '#/components/parameters/RequestMarker'
+  /applications:
+    get:
+      summary: 投递列表，包含监控中与历史筛选
+      operationId: listApplications
+      x-implementation-status: implemented
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationPage'
+        default:
+          $ref: '#/components/responses/Problem'
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+        description: ''
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        description: ''
+      - name: monitoringStatus
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - MONITORING
+          - STOPPED
+          default: MONITORING
+        description: ''
+      - name: platformId
+        in: query
+        required: false
+        schema:
+          type: string
+        description: ''
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+        description: ''
+      - name: stage
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Stage'
+        description: ''
+      - name: recruitmentStatus
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/RecruitmentStatus'
+        description: ''
+      - name: unreadOnly
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+        description: ''
+  /applications/{applicationId}:
+    get:
+      summary: 当前或历史详情，含第一页时间线
+      operationId: getApplication
+      x-implementation-status: implemented
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationDetail'
+        default:
+          $ref: '#/components/responses/Problem'
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: ''
+  /applications/{applicationId}/observations:
+    get:
+      summary: 分页读取完整有效观察历史
+      operationId: listObservations
+      x-implementation-status: implemented
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObservationPage'
+        default:
+          $ref: '#/components/responses/Problem'
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: ''
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+        description: ''
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        description: ''
+  /events:
+    get:
+      summary: 投递和平台通知；已停止记录的事件仍可读
+      operationId: listEvents
+      x-implementation-status: implemented
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventPage'
+        default:
+          $ref: '#/components/responses/Problem'
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+        description: ''
+      - name: pageSize
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        description: ''
+      - name: unreadOnly
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+        description: ''
+      - name: platformId
+        in: query
+        required: false
+        schema:
+          type: string
+        description: ''
+      - name: applicationId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: ''
+  /events/{eventId}/read:
+    put:
+      summary: 幂等标记已读
+      operationId: markEventRead
+      x-implementation-status: implemented
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangeEvent'
+        default:
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '429':
+          description: 请求冷却或队列已满
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: ''
+      - $ref: '#/components/parameters/RequestMarker'
+  /events/read-all:
+    post:
+      summary: 仅标记截至cutoff的已有事件已读
+      operationId: markAllRead
+      x-implementation-status: implemented
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadAllResult'
+        default:
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '429':
+          description: 请求冷却或队列已满
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - $ref: '#/components/parameters/RequestMarker'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReadAllRequest'
+components:
+  schemas:
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - UP
+        phase:
+          type: string
+          enum:
+          - SCAFFOLD
+          - READY
+      required:
+      - status
+      - phase
+    RecruitmentStatus:
+      type: string
+      enum:
+      - IN_PROGRESS
+      - OFFERED
+      - FAILED
+      - WITHDRAWN
+      - CANCELLED
+      - ENDED
+      - UNKNOWN
+    Stage:
+      type: string
+      enum:
+      - SCREENING
+      - ASSESSMENT
+      - INTERVIEW
+      - OFFER
+      - OTHER
+      - UNKNOWN
+    MonitoringStatus:
+      type: string
+      enum:
+      - MONITORING
+      - STOPPED
+    CheckStatus:
+      type: string
+      enum:
+      - QUEUED
+      - RUNNING
+      - SUCCEEDED
+      - PARTIAL
+      - LOGIN_REQUIRED
+      - FAILED
+      - INTERRUPTED
+    LoginStatus:
+      type: string
+      enum:
+      - OPENING
+      - WAITING_USER
+      - VERIFYING
+      - SUCCEEDED
+      - CANCELLED
+      - EXPIRED
+      - FAILED
+    EventType:
+      type: string
+      enum:
+      - PROGRESS_CHANGED
+      - APPLICATION_FAILED
+      - OFFER_CHANGED
+      - APPLICATION_ENDED
+      - NEW_APPLICATION
+      - PLATFORM_ATTENTION
+    Arrangement:
+      type: object
+      properties:
+        startsAt:
+          type: string
+          format: date-time
+          nullable: true
+        location:
+          type: string
+          nullable: true
+        method:
+          type: string
+          nullable: true
+    Snapshot:
+      type: object
+      properties:
+        rawStatus:
+          type: string
+        recruitmentStatus:
+          $ref: '#/components/schemas/RecruitmentStatus'
+        stage:
+          $ref: '#/components/schemas/Stage'
+        round:
+          type: string
+          nullable: true
+        arrangements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Arrangement'
+        deadline:
+          type: string
+          format: date-time
+          nullable: true
+        sourceUpdatedAt:
+          type: string
+          format: date-time
+          nullable: true
+        progressNodes:
+          type: array
+          items:
+            type: object
+            properties:
+              label:
+                type: string
+              status:
+                type: string
+                enum:
+                - todo
+                - doing
+                - done
+                - failed
+                - ended
+              time:
+                type: string
+                nullable: true
+            required:
+            - label
+            - status
+      required:
+      - rawStatus
+      - recruitmentStatus
+      - stage
+      - round
+      - arrangements
+      - deadline
+      - sourceUpdatedAt
+    Dashboard:
+      type: object
+      properties:
+        monitoringCount:
+          type: integer
+          minimum: 0
+        historyCount:
+          type: integer
+          minimum: 0
+        offerCount:
+          type: integer
+          minimum: 0
+        unreadCount:
+          type: integer
+          minimum: 0
+        attentionPlatformCount:
+          type: integer
+          minimum: 0
+      required:
+      - monitoringCount
+      - historyCount
+      - offerCount
+      - unreadCount
+      - attentionPlatformCount
+    Platform:
+      type: object
+      properties:
+        id:
+          type: string
+          example: xiaohongshu
+        displayName:
+          type: string
+          example: 小红书
+        availability:
+          type: string
+          enum:
+          - NOT_IMPLEMENTED
+          - AVAILABLE
+        enabled:
+          type: boolean
+        authState:
+          type: string
+          enum:
+          - UNKNOWN
+          - VALID
+          - LOGIN_REQUIRED
+        checkHealth:
+          type: string
+          enum:
+          - NEVER
+          - OK
+          - PARTIAL
+          - ERROR
+        intervalSeconds:
+          type: integer
+          minimum: 60
+          example: 3600
+        lastAttemptAt:
+          type: string
+          format: date-time
+          nullable: true
+        lastSuccessAt:
+          type: string
+          format: date-time
+          nullable: true
+        nextCheckAt:
+          type: string
+          format: date-time
+          nullable: true
+        activeCheckRunId:
+          type: string
+          format: uuid
+          nullable: true
+        lastErrorCode:
+          type: string
+          nullable: true
+        activeLoginSessionId:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - id
+      - displayName
+      - availability
+      - enabled
+      - authState
+      - checkHealth
+      - intervalSeconds
+      - lastAttemptAt
+      - lastSuccessAt
+      - nextCheckAt
+      - activeCheckRunId
+      - lastErrorCode
+    PlatformList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Platform'
+      required:
+      - items
+    CheckAccepted:
+      type: object
+      properties:
+        checkRunId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/CheckStatus'
+      required:
+      - checkRunId
+      - status
+    CheckRun:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        platformId:
+          type: string
+        trigger:
+          type: string
+          enum:
+          - SCHEDULED
+          - MANUAL
+          - LOGIN_RECOVERED
+          - RETRY
+        status:
+          $ref: '#/components/schemas/CheckStatus'
+        attempt:
+          type: integer
+          minimum: 0
+        createdAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
+        observedCount:
+          type: integer
+          minimum: 0
+        changedCount:
+          type: integer
+          minimum: 0
+        errorCode:
+          type: string
+          nullable: true
+        message:
+          type: string
+          nullable: true
+      required:
+      - id
+      - platformId
+      - trigger
+      - status
+      - attempt
+      - createdAt
+      - startedAt
+      - finishedAt
+      - observedCount
+      - changedCount
+      - errorCode
+      - message
+    LoginSession:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        platformId:
+          type: string
+        status:
+          $ref: '#/components/schemas/LoginStatus'
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
+        message:
+          type: string
+          nullable: true
+        checkRunId:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - id
+      - platformId
+      - status
+      - createdAt
+      - expiresAt
+      - finishedAt
+      - message
+      - checkRunId
+    Application:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        platformId:
+          type: string
+        sourceApplicationId:
+          type: string
+        company:
+          type: string
+          nullable: true
+        position:
+          type: string
+          nullable: true
+        recruitmentBatch:
+          type: string
+          nullable: true
+        detailUrl:
+          type: string
+          format: uri
+          nullable: true
+        rawStatus:
+          type: string
+        recruitmentStatus:
+          $ref: '#/components/schemas/RecruitmentStatus'
+        stage:
+          $ref: '#/components/schemas/Stage'
+        round:
+          type: string
+          nullable: true
+        monitoringStatus:
+          $ref: '#/components/schemas/MonitoringStatus'
+        stopReason:
+          type: string
+          nullable: true
+        verificationState:
+          type: string
+          enum:
+          - CURRENT
+          - MISSING
+          - UNMAPPED
+        version:
+          type: integer
+          minimum: 1
+        currentSnapshot:
+          $ref: '#/components/schemas/Snapshot'
+        firstSeenAt:
+          type: string
+          format: date-time
+        lastObservedAt:
+          type: string
+          format: date-time
+        lastChangedAt:
+          type: string
+          format: date-time
+          nullable: true
+        endedAt:
+          type: string
+          format: date-time
+          nullable: true
+        unreadCount:
+          type: integer
+          minimum: 0
+        monitorEligible:
+          type: boolean
+          description: 当前是否纳入监控范围；小红书未开始的其他志愿为false
+      required:
+      - id
+      - platformId
+      - sourceApplicationId
+      - company
+      - position
+      - recruitmentBatch
+      - detailUrl
+      - rawStatus
+      - recruitmentStatus
+      - stage
+      - round
+      - monitoringStatus
+      - stopReason
+      - verificationState
+      - version
+      - currentSnapshot
+      - firstSeenAt
+      - lastObservedAt
+      - lastChangedAt
+      - endedAt
+      - unreadCount
+    Observation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        applicationVersion:
+          type: integer
+          minimum: 1
+        checkRunId:
+          type: string
+          format: uuid
+        observedAt:
+          type: string
+          format: date-time
+        sourceUpdatedAt:
+          type: string
+          format: date-time
+          nullable: true
+        snapshot:
+          $ref: '#/components/schemas/Snapshot'
+      required:
+      - id
+      - applicationVersion
+      - checkRunId
+      - observedAt
+      - sourceUpdatedAt
+      - snapshot
+    ChangeEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        platformId:
+          type: string
+        applicationId:
+          type: string
+          format: uuid
+          nullable: true
+        type:
+          $ref: '#/components/schemas/EventType'
+        title:
+          type: string
+        summary:
+          type: string
+        before:
+          type: object
+          properties:
+            rawStatus:
+              type: string
+            recruitmentStatus:
+              $ref: '#/components/schemas/RecruitmentStatus'
+            stage:
+              $ref: '#/components/schemas/Stage'
+            round:
+              type: string
+              nullable: true
+            arrangements:
+              type: array
+              items:
+                $ref: '#/components/schemas/Arrangement'
+            deadline:
+              type: string
+              format: date-time
+              nullable: true
+            sourceUpdatedAt:
+              type: string
+              format: date-time
+              nullable: true
+            progressNodes:
+              type: array
+              items:
+                type: object
+                properties:
+                  label:
+                    type: string
+                  status:
+                    type: string
+                    enum:
+                    - todo
+                    - doing
+                    - done
+                    - failed
+                    - ended
+                  time:
+                    type: string
+                    nullable: true
+                required:
+                - label
+                - status
+          required:
+          - rawStatus
+          - recruitmentStatus
+          - stage
+          - round
+          - arrangements
+          - deadline
+          - sourceUpdatedAt
+          nullable: true
+        after:
+          type: object
+          properties:
+            rawStatus:
+              type: string
+            recruitmentStatus:
+              $ref: '#/components/schemas/RecruitmentStatus'
+            stage:
+              $ref: '#/components/schemas/Stage'
+            round:
+              type: string
+              nullable: true
+            arrangements:
+              type: array
+              items:
+                $ref: '#/components/schemas/Arrangement'
+            deadline:
+              type: string
+              format: date-time
+              nullable: true
+            sourceUpdatedAt:
+              type: string
+              format: date-time
+              nullable: true
+            progressNodes:
+              type: array
+              items:
+                type: object
+                properties:
+                  label:
+                    type: string
+                  status:
+                    type: string
+                    enum:
+                    - todo
+                    - doing
+                    - done
+                    - failed
+                    - ended
+                  time:
+                    type: string
+                    nullable: true
+                required:
+                - label
+                - status
+          required:
+          - rawStatus
+          - recruitmentStatus
+          - stage
+          - round
+          - arrangements
+          - deadline
+          - sourceUpdatedAt
+          nullable: true
+        changedFields:
+          type: array
+          items:
+            type: string
+        occurredAt:
+          type: string
+          format: date-time
+        sourceUpdatedAt:
+          type: string
+          format: date-time
+          nullable: true
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+        deliveryStatus:
+          type: string
+          enum:
+          - PENDING
+          - SENDING
+          - SENT
+          - RETRY
+          - FAILED
+          - DISABLED
+      required:
+      - id
+      - platformId
+      - applicationId
+      - type
+      - title
+      - summary
+      - before
+      - after
+      - changedFields
+      - occurredAt
+      - sourceUpdatedAt
+      - readAt
+      - deliveryStatus
+    ReadAllRequest:
+      type: object
+      properties:
+        cutoff:
+          type: string
+          format: date-time
+      required:
+      - cutoff
+    ReadAllResult:
+      type: object
+      properties:
+        changedCount:
+          type: integer
+          minimum: 0
+      required:
+      - changedCount
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+          example: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        code:
+          type: string
+        detail:
+          type: string
+        traceId:
+          type: string
+      required:
+      - type
+      - title
+      - status
+      - code
+      - detail
+    ApplicationPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Application'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - pageSize
+      - total
+    ObservationPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Observation'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - pageSize
+      - total
+    EventPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChangeEvent'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - pageSize
+      - total
+    ApplicationDetail:
+      type: object
+      properties:
+        application:
+          $ref: '#/components/schemas/Application'
+        observations:
+          $ref: '#/components/schemas/ObservationPage'
+      required:
+      - application
+      - observations
+  parameters:
+    RequestMarker:
+      name: X-Monitor-Request
+      in: header
+      required: true
+      schema:
+        type: string
+        enum:
+        - '1'
+      description: 后续写操作的同源请求标记；不视为账号认证
+  responses:
+    Problem:
+      description: 脱敏错误，code为稳定标识
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

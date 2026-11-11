@@ -1,0 +1,13 @@
+server:
+  address: 127.0.0.1
+  port: 18080
+spring:
+  application:
+    name: campus-progress-monitor
+  jackson:
+    time-zone: UTC
+monitor:
+  data-dir: ${MONITOR_DATA_DIR:data}
+  notifications-enabled: ${MONITOR_NOTIFICATIONS_ENABLED:true}
+  scheduling-enabled: ${MONITOR_SCHEDULING_ENABLED:true}
+  headless: ${MONITOR_HEADLESS:true}
