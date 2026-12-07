@@ -32,9 +32,9 @@
 
 Application 将 rawStatus、recruitmentStatus、stage、round、monitoringStatus、verificationState 分开。lastObservedAt 表示成功读到该申请的时间，lastChangedAt 表示最近有意义变化，官网时间可空；不能用每次看板刷新时间代替。
 
-检查提交采用异步模型，立即返回 `{"checkRunId":"...","status":"QUEUED"}`。页面通过 check-runs 读执行结果。PLATFORM_BUSY（正在登录）、PLATFORM_NOT_IMPLEMENTED（尚无 Adapter）返回 409；一分钟冷却和队列限流返回 429 与 Retry-After。已有活动检查不是错误，返回该任务。
+检查提交采用异步模型，立即返回 `{"checkRunId":"...","status":"QUEUED"}`。页面通过 check-runs 读执行结果。PLATFORM_BUSY（正在登录）、PLATFORM_NOT_IMPLEMENTED（尚无 Adapter）返回 409；一分钟冷却和队列限流返回 429 与 Retry-After。已有活动检查不是错误，返回该任务。网络类临时故障在同一checkRun内有限重试，等待时status=QUEUED、attempt=1或2，message返回安全的等待说明；恢复成功后errorCode与message清空。官网401为LOGIN_REQUIRED，403为VERIFICATION_REQUIRED，429为RATE_LIMITED，超时为NETWORK_TIMEOUT，连接中断为NETWORK_ERROR，服务临时不可用为SOURCE_UNAVAILABLE；这些是异步检查资源的错误码，并非本机HTTP响应状态。
 
-登录验证不把用户“我已登录”的点击当作认证成功，必须由 Adapter 验证页面身份与投递入口。登录成功后发起一次检查，客户端仍需分别展示登录成功和检查结果；不能把两者合成一步假成功。
+登录验证不把用户“我已登录”的点击当作认证成功，必须由 Adapter 验证页面身份与投递入口。验证任务同时创建可查询的LOGIN_RECOVERED检查记录，成功读取的同一批结果直接保存并更新健康状态，避免验证后重复访问官网。客户端分别呈现登录状态和读取结果；完整读取成功清除旧错误，部分或失败保留相应提示。平台资源新增lastErrorMessage，仅返回经过限定的安全错误文案。
 
 ## 错误
 

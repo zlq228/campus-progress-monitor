@@ -3,7 +3,7 @@ import { computed, ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, time, names, stages, officialPages, type PageResult, type Application } from '../api'
 import { dashboard, platforms, usePolling, errorText } from '../shared'
-import { allChecks, allChecksBusy, allChecksFinished, allChecksSucceeded, checkAllPlatforms, checkStatusLabels } from '../allPlatformChecks'
+import { allChecks, allChecksBusy, allChecksFinished, allChecksSucceeded, checkAllPlatforms, checkStatusLabel } from '../allPlatformChecks'
 const route = useRoute(), router = useRouter()
 const result = ref<{ items: Application[]; total: number }>({ items: [], total: 0 })
 const loading = ref(false), loaded = ref(false), error = ref(''), moreError = ref('')
@@ -104,7 +104,7 @@ onUnmounted(() => { disposed = true; ++serial; controller?.abort(); observer?.di
       <div class="all-checks-heading"><strong role="status" aria-live="polite">{{ allChecksBusy ? `正在检查官网，已完成 ${allChecksFinished}/${allChecks.items.length} 个平台` : allChecks.items.length ? `检查结束，${allChecksSucceeded}/${allChecks.items.length} 个平台更新成功` : '未能开始检查' }}</strong><button v-if="!allChecksBusy" class="text-button" @click="allChecks.visible = false">收起检查结果</button></div>
       <p v-if="allChecks.error" class="warning-text" role="alert">{{ allChecks.error }}</p>
       <p v-if="allChecks.pollError" class="warning-text" role="alert">{{ allChecks.pollError }}</p>
-      <ul v-if="allChecks.items.length" class="all-checks-results"><li v-for="item in allChecks.items" :key="item.platformId" :class="{ 'check-needs-attention': ['PARTIAL', 'LOGIN_REQUIRED', 'FAILED', 'INTERRUPTED', 'NOT_STARTED'].includes(item.status) }"><span>{{ item.name }}</span><span>{{ checkStatusLabels[item.status] ?? item.status }}<template v-if="item.status === 'SUCCEEDED'">，{{ item.changedCount ? `${item.changedCount} 条变化` : '暂无新变化' }}</template></span><small v-if="item.message">{{ item.message }}</small></li></ul>
+      <ul v-if="allChecks.items.length" class="all-checks-results"><li v-for="item in allChecks.items" :key="item.platformId" :class="{ 'check-needs-attention': ['PARTIAL', 'LOGIN_REQUIRED', 'FAILED', 'INTERRUPTED', 'NOT_STARTED'].includes(item.status) }"><span>{{ item.name }}</span><span>{{ checkStatusLabel(item) }}<template v-if="item.status === 'SUCCEEDED'">，{{ item.changedCount ? `${item.changedCount} 条变化` : '暂无新变化' }}</template></span><small v-if="item.message">{{ item.message }}</small></li></ul>
       <RouterLink v-if="allChecks.items.some(item => ['LOGIN_REQUIRED', 'NOT_STARTED'].includes(item.status))" class="all-checks-help" to="/platforms">前往平台管理处理</RouterLink>
     </div>
     <div class="toolbar">

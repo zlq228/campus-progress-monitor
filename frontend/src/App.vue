@@ -3,9 +3,10 @@ import { computed } from 'vue'
 import { dashboard, platforms, connectionError, notice, refreshSummary, usePolling } from './shared'
 import { time } from './api'
 import { pollAllChecks } from './allPlatformChecks'
+import { platformNeedsAttention, platformStatus } from './platformStatus'
 usePolling(refreshSummary)
 usePolling(pollAllChecks, 2000)
-const attention = computed(() => platforms.value.filter(p => p.availability === 'AVAILABLE' && (p.authState === 'LOGIN_REQUIRED' || ['ERROR', 'PARTIAL'].includes(p.checkHealth))))
+const attention = computed(() => platforms.value.filter(platformNeedsAttention))
 const connectedCount = computed(() => platforms.value.filter(p => p.authState === 'VALID').length)
 </script>
 
@@ -28,7 +29,7 @@ const connectedCount = computed(() => platforms.value.filter(p => p.authState ==
       <main>
         <div v-if="connectionError" class="banner danger" role="alert">连接中断：{{ connectionError }}。已有内容是上次加载结果。<button class="text-button" @click="refreshSummary">重试</button></div>
         <div v-if="notice" class="banner" role="status">{{ notice }}<button class="text-button" aria-label="关闭提示" @click="notice = ''">关闭</button></div>
-        <div v-for="p in attention" :key="p.id" class="banner warning">{{ p.displayName }}{{ p.authState === 'LOGIN_REQUIRED' ? '需要重新登录' : '检查需要处理' }}，最后成功：{{ time(p.lastSuccessAt) }}。已有进度保留。<RouterLink to="/platforms">处理</RouterLink></div>
+        <div v-for="p in attention" :key="p.id" class="banner warning"><span>{{ p.displayName }}：{{ platformStatus(p) }}。<template v-if="p.lastErrorMessage">{{ p.lastErrorMessage }}</template>最后成功：{{ time(p.lastSuccessAt) }}，已有进度保留。</span><RouterLink to="/platforms">处理</RouterLink></div>
         <RouterView />
       </main>
       <footer class="site-footer"><span>官网状态以最近读取为准</span><span>电脑休眠期间暂停检查</span></footer>

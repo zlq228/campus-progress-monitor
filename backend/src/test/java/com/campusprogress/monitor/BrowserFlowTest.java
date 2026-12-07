@@ -41,6 +41,26 @@ class BrowserFlowTest {
         return new Observation(id,"小红书",position,"本地自动化测试", "https://job.xiaohongshu.com/campus/record", true,
             map("rawStatus",raw,"recruitmentStatus",result,"stage","INTERVIEW","round",null,"arrangements",List.of(),"sourceUpdatedAt",null,"deadline",null));
     }
+    @Test void loginAndReadWarningsAreDistinctAndSuccessfulRecoveryRemovesTheBanner(){
+        try(Playwright p=Playwright.create(new Playwright.CreateOptions().setEnv(Map.of("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD","1")));
+            Browser browser=p.chromium().launch(new BrowserType.LaunchOptions().setChannel("chrome").setHeadless(true))){
+            Page page=browser.newPage();var recovered=new java.util.concurrent.atomic.AtomicBoolean(false);
+            page.route("**/api/v1/platforms",route->{
+                String health=recovered.get()?"OK":"ERROR";
+                String message=recovered.get()?"null":"\"流程字段暂时无法解析，保留上次进度。\"";
+                String body="{\"items\":[{\"id\":\"huawei\",\"displayName\":\"华为\",\"availability\":\"AVAILABLE\",\"enabled\":true,\"authState\":\"VALID\",\"checkHealth\":\""+health+"\",\"lastSuccessAt\":null,\"nextCheckAt\":null,\"activeCheckRunId\":null,\"activeLoginSessionId\":null,\"lastErrorCode\":"+(recovered.get()?"null":"\"PARSE_ERROR\"")+",\"lastErrorMessage\":"+message+"}]}";
+                route.fulfill(new Route.FulfillOptions().setContentType("application/json").setBody(body));
+            });
+            page.navigate("http://127.0.0.1:"+port+"/#/platforms");
+            assertThat(page.locator(".platform-state strong")).hasText("已登录，但投递读取失败");
+            assertThat(page.locator(".banner.warning")).containsText("已登录，但投递读取失败");
+            assertThat(page.locator(".banner.warning")).containsText("流程字段暂时无法解析");
+            recovered.set(true);
+            assertThat(page.locator(".platform-state strong")).hasText("登录可用");
+            assertThat(page.locator(".banner.warning")).hasCount(0);
+            assertThat(page.locator(".attention-dot")).hasCount(0);
+        }
+    }
     @Test void checkingAllPlatformsReadsEveryPlatformAndRefreshesTheList() throws Exception {
         String check=id();
         db.jdbc.update("INSERT INTO check_runs(id,platform_id,trigger,status,created_at) VALUES(?,'xiaohongshu','MANUAL','SUCCEEDED',?)",check,now());
@@ -50,6 +70,7 @@ class BrowserFlowTest {
             Page page=browser.newPage(new Browser.NewPageOptions().setViewportSize(1440,1000));
             List<String> submitted=new ArrayList<>(),errors=new ArrayList<>();page.onPageError(errors::add);
             var finish=new java.util.concurrent.atomic.AtomicBoolean(false);
+            var retrying=new java.util.concurrent.atomic.AtomicBoolean(false);
             page.route("**/api/v1/platforms/*/checks",route->{
                 String platform=java.net.URI.create(route.request().url()).getPath().split("/")[4];
                 org.assertj.core.api.Assertions.assertThat(route.request().method()).isEqualTo("POST");
@@ -58,8 +79,8 @@ class BrowserFlowTest {
                 route.fulfill(new Route.FulfillOptions().setStatus(202).setContentType("application/json").setBody("{\"checkRunId\":\"fixture-"+platform+"\",\"status\":\"QUEUED\"}"));
             });
             page.route("**/api/v1/check-runs/fixture-*",route->{
-                String state=finish.get()?"SUCCEEDED":"RUNNING";
-                route.fulfill(new Route.FulfillOptions().setContentType("application/json").setBody("{\"id\":\"fixture\",\"status\":\""+state+"\",\"observedCount\":1,\"changedCount\":0,\"message\":null}"));
+                String state=finish.get()?"SUCCEEDED":retrying.get()?"QUEUED":"RUNNING";
+                route.fulfill(new Route.FulfillOptions().setContentType("application/json").setBody("{\"id\":\"fixture\",\"status\":\""+state+"\",\"attempt\":"+(retrying.get()?1:0)+",\"observedCount\":1,\"changedCount\":0,\"message\":null}"));
             });
             page.navigate("http://127.0.0.1:"+port+"/#/applications?platformId=xiaohongshu");
             assertThat(page.getByText("等待一面",new Page.GetByTextOptions().setExact(true))).isVisible();
@@ -67,6 +88,8 @@ class BrowserFlowTest {
             assertThat(page.getByRole(AriaRole.BUTTON,new Page.GetByRoleOptions().setName("正在检查所有平台").setExact(true))).isDisabled();
             assertThat(page.locator(".all-checks-results li")).hasCount(4);
             assertThat(page.getByText("正在读取官网",new Page.GetByTextOptions().setExact(true))).hasCount(4);
+            retrying.set(true);
+            assertThat(page.getByText("等待自动重试",new Page.GetByTextOptions().setExact(true))).hasCount(4);
             page.locator("nav a[href='#/platforms']").click();
             page.locator("nav a[href='#/applications']").click();
             assertThat(page.getByRole(AriaRole.BUTTON,new Page.GetByRoleOptions().setName("正在检查所有平台").setExact(true))).isDisabled();

@@ -20,10 +20,11 @@ public class QueryService {
     private Map<String,Object> platform(Map<String,Object> p) {
         var active=db.find("SELECT id FROM check_runs WHERE platform_id=? AND status IN ('QUEUED','RUNNING')",p.get("id"));
         var login=db.find("SELECT id FROM login_sessions WHERE platform_id=? AND status IN ('OPENING','WAITING_USER','VERIFYING')",p.get("id"));
+        var lastError=p.get("last_error_code")==null?null:db.find("SELECT safe_error_message FROM check_runs WHERE platform_id=? AND error_code=? ORDER BY created_at DESC LIMIT 1",p.get("id"),p.get("last_error_code"));
         return map("id",p.get("id"),"displayName",p.get("display_name"),"availability",p.get("availability"),"enabled",((Number)p.get("enabled")).intValue()==1,
             "authState",p.get("auth_state"),"checkHealth",p.get("check_health"),"intervalSeconds",p.get("interval_seconds"),"lastAttemptAt",time(p.get("last_attempt_at")),
             "lastSuccessAt",time(p.get("last_success_at")),"nextCheckAt",time(p.get("next_check_at")),"activeCheckRunId",active==null?null:active.get("id"),
-            "activeLoginSessionId",login==null?null:login.get("id"),"lastErrorCode",p.get("last_error_code"));
+            "activeLoginSessionId",login==null?null:login.get("id"),"lastErrorCode",p.get("last_error_code"),"lastErrorMessage",lastError==null?null:lastError.get("safe_error_message"));
     }
     public Map<String,Object> check(String id) {
         var r=db.one("SELECT * FROM check_runs WHERE id=?",id);

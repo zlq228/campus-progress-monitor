@@ -37,7 +37,7 @@ public class AlibabaAdapter implements PlatformAdapter {
                 if(end.equals("Y")&&received!=total)throw invalid();
             }
             unique(rows);return new CollectionBatch(List.copyOf(rows),true);
-        }catch(CollectionException e){throw e;}catch(TimeoutError e){throw new CollectionException("NETWORK_TIMEOUT","阿里招聘读取超时，本次保留上次进度。");}
-        catch(Exception e){throw new CollectionException("SOURCE_ERROR","阿里招聘采集失败，请重新登录或稍后重试。");}
+        }catch(Exception e){throw CollectionFailures.from(e);}
+
     }
 }

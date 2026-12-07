@@ -24,17 +24,23 @@ final class PortalNetwork implements AutoCloseable {
     private boolean allowed(String url){try{URI u=URI.create(url);return "https".equals(u.getScheme())&&u.getHost()!=null&&(u.getHost().equals(domain)||u.getHost().endsWith("."+domain))&&paths.contains(u.getPath());}catch(Exception e){return false;}}
     private void observe(Response response){
         if(!allowed(response.url()))return;
-        if(response.status()==401||response.status()==403){error=new CollectionException("LOGIN_REQUIRED","官网需要登录或人工验证，请在专用浏览器处理。");return;}
-        if(!response.ok()){error=new CollectionException("SOURCE_ERROR","官网未成功返回投递数据，请稍后重试。");return;}
-        try{responses.add(new Captured(response.request(),mapper.readTree(response.body())));}catch(Exception e){error=PortalFields.invalid();}
+        if(!response.ok()){error=CollectionFailures.http(response.status(),response.headerValue("retry-after"));return;}
+        try{responses.add(new Captured(response.request(),mapper.readTree(response.body())));}
+        catch(PlaywrightException e){error=CollectionFailures.from(e);}
+        catch(Exception e){error=PortalFields.invalid();}
     }
-    void navigate(String url){page.navigate(url,new Page.NavigateOptions().setTimeout(35000).setWaitUntil(WaitUntilState.DOMCONTENTLOADED));}
+    void navigate(String url){
+        // Navigating to the same SPA fragment does not reload its data requests.
+        if(page.url().equals(url))page.reload(new Page.ReloadOptions().setTimeout(35000).setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
+        else page.navigate(url,new Page.NavigateOptions().setTimeout(35000).setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
+    }
     List<Captured> await(String path,int count){
-        try{page.waitForCondition(()->error!=null||at(path).size()>=count,new Page.WaitForConditionOptions().setTimeout(25000));}
+        return await(path,rows->rows.size()>=count);
+    }
+    List<Captured> await(String path,java.util.function.Predicate<List<Captured>> ready){
+        try{page.waitForCondition(()->error!=null||ready.test(at(path)),new Page.WaitForConditionOptions().setTimeout(25000));}
         catch(TimeoutError e){
-            if(page.url().toLowerCase().contains("login")||page.url().toLowerCase().contains("auth")||page.getByText("登录",new Page.GetByTextOptions().setExact(true)).count()>0)
-                throw new CollectionException("LOGIN_REQUIRED","请在专用浏览器完成招聘官网登录。");
-            throw new CollectionException("NETWORK_TIMEOUT","官网未及时返回完整投递列表，本次保留上次进度。");
+            throw CollectionFailures.missingResponse(page);
         }
         if(error!=null)throw error;return at(path);
     }
@@ -78,14 +84,13 @@ final class PortalNetwork implements AutoCloseable {
               try {
                 const response = await fetch(input.url, {method: input.method, headers: input.headers,
                   body: input.body, credentials: 'include', signal: controller.signal});
-                return {status: response.status, body: await response.text()};
+                return {status: response.status, retryAfter: response.headers.get('retry-after'), body: await response.text()};
               } finally { clearTimeout(timer); }
             }
             """,request);
         if(!(result instanceof Map<?,?> response))throw PortalFields.invalid();
         int status=((Number)response.get("status")).intValue();
-        if(status==401||status==403)throw new CollectionException("LOGIN_REQUIRED","官网登录已失效，请重新登录。");
-        if(status<200||status>=300)throw new CollectionException("SOURCE_ERROR","官网分页读取失败，保留上次进度。");
+        if(status<200||status>=300)throw CollectionFailures.http(status,(String)response.get("retryAfter"));
         try{return mapper.readTree(response.get("body").toString());}catch(Exception e){throw PortalFields.invalid();}
     }
     private static String encode(Map<String,String> params){return params.entrySet().stream().map(e->URLEncoder.encode(e.getKey(),StandardCharsets.UTF_8)+"="+URLEncoder.encode(e.getValue(),StandardCharsets.UTF_8)).collect(Collectors.joining("&"));}

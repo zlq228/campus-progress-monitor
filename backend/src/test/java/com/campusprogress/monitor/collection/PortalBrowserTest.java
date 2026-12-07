@@ -54,6 +54,32 @@ class PortalBrowserTest {
         });
     }
 
+    @Test void kuaishouCanVerifyAndCheckAgainWhileAlreadyOnTheApplicationRoute() {
+        withPage(page->{
+            AtomicInteger requests=new AtomicInteger();
+            page.route("**/recruit/campus/e/",r->html(r,"fetch('/recruit/campus/e/api/v1/apply/record/list?pageNum=1&pageSize=20')"));
+            page.route("**/api/v1/apply/record/list?*",r->{requests.incrementAndGet();json(r,"{\"code\":0,\"result\":{\"list\":[],\"total\":0,\"pageNum\":1}}");});
+            var adapter=new KuaishouAdapter(mapper,new KuaishouParser());
+            assertThat(adapter.collect(page).complete()).isTrue();
+            assertThat(adapter.collect(page).complete()).isTrue();
+            assertThat(requests.get()).isEqualTo(2);
+        });
+    }
+
+    @Test void huaweiWaitsForBothGroupsInsteadOfCountingDuplicateRequests() {
+        withPage(page->{
+            page.route("**/cn/personal-center?*",r->html(r,"""
+              const query=statusType=>fetch('/api/apig/channelhw/process/getApplicationProfileProcess',{
+                method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({statusType,recruitType:'CR'})
+              });
+              query(1);query(1);setTimeout(()=>query(0),100);
+              """));
+            page.route("**/process/getApplicationProfileProcess",r->json(r,"{\"status\":\"SUCCESS\",\"data\":null}"));
+            var result=new HuaweiAdapter(mapper,new HuaweiParser()).collect(page);
+            assertThat(result.complete()).isTrue();assertThat(result.observations()).isEmpty();
+        });
+    }
+
     @Test void huaweiAssociatesDetailsByApplicationIdRatherThanResponseOrder() {
         withPage(page->{
             page.route("**/cn/personal-center?*",r->html(r,"""

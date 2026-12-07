@@ -714,6 +714,10 @@ components:
         lastErrorCode:
           type: string
           nullable: true
+        lastErrorMessage:
+          type: string
+          nullable: true
+          description: 最近对应检查的安全错误提示；恢复成功后为null，不包含官网响应或凭据
         activeLoginSessionId:
           type: string
           format: uuid
@@ -731,6 +735,7 @@ components:
       - nextCheckAt
       - activeCheckRunId
       - lastErrorCode
+      - lastErrorMessage
     PlatformList:
       type: object
       properties:
@@ -771,6 +776,8 @@ components:
         attempt:
           type: integer
           minimum: 0
+          maximum: 2
+          description: 同一检查任务已安排的重试次数；0表示首次读取，等待重试时status为QUEUED。
         createdAt:
           type: string
           format: date-time

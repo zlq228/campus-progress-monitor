@@ -8,6 +8,8 @@ import static com.campusprogress.monitor.collection.PortalFields.*;
 public class HuaweiParser {
     JsonNode content(JsonNode response){
         if(!text(response,"status").equals("SUCCESS"))throw new CollectionException("SOURCE_ERROR","华为招聘未成功返回申请流程，请确认登录。");
+        // The official view uses data || [] for an explicitly empty result.
+        if(response.has("data")&&response.path("data").isNull())return com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.arrayNode();
         if(!response.path("data").isArray())throw invalid();return response.path("data");
     }
     public Observation parse(JsonNode application,JsonNode process,boolean endedGroup){

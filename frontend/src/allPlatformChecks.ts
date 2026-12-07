@@ -9,6 +9,7 @@ interface PlatformCheck {
   status: string
   message: string | null
   changedCount: number
+  attempt: number
 }
 const activeStatuses = new Set(['SUBMITTING', 'QUEUED', 'RUNNING'])
 export const allChecks = reactive({
@@ -27,6 +28,11 @@ export const checkStatusLabels: Record<string, string> = {
   PARTIAL: '部分读取成功', LOGIN_REQUIRED: '需要重新登录', FAILED: '检查失败',
   INTERRUPTED: '检查已中断', NOT_STARTED: '未能开始检查',
 }
+export function checkStatusLabel(run: { status: string; attempt?: number }) {
+  if (run.attempt && run.status === 'QUEUED') return '等待自动重试'
+  if (run.attempt && run.status === 'RUNNING') return '正在重新读取官网'
+  return checkStatusLabels[run.status] ?? run.status
+}
 let polling = false
 
 export async function checkAllPlatforms() {
@@ -37,7 +43,7 @@ export async function checkAllPlatforms() {
     // Scope is independent of the list's current filters and includes platforms with no rows yet.
     const response = await api<{ items: Platform[] }>('/platforms')
     const targets = response.items.filter(platform => platform.enabled && platform.availability === 'AVAILABLE')
-    allChecks.items = targets.map(platform => ({ platformId: platform.id, name: platform.displayName, status: 'SUBMITTING', message: null, changedCount: 0 }))
+    allChecks.items = targets.map(platform => ({ platformId: platform.id, name: platform.displayName, status: 'SUBMITTING', message: null, changedCount: 0, attempt: 0 }))
     if (!targets.length) allChecks.error = '还没有可检查的平台，请先到平台管理连接平台。'
     await Promise.allSettled(allChecks.items.map(async item => {
       try {
@@ -67,7 +73,7 @@ export async function pollAllChecks() {
     await Promise.allSettled(pending.map(async item => {
       try {
         const run = await api<CheckRun>('/check-runs/' + item.taskId)
-        item.status = run.status; item.message = run.message; item.changedCount = run.changedCount
+        item.status = run.status; item.message = run.message; item.changedCount = run.changedCount; item.attempt = run.attempt ?? 0
         if (!activeStatuses.has(run.status)) completed = true
       } catch { unavailable = true }
     }))

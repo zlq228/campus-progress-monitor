@@ -15,7 +15,11 @@ public class HuaweiAdapter implements PlatformAdapter {
     public String recordUrl(){return "https://career.huawei.com/cn/personal-center?pageType=myApplication&recType=CR";}
     public CollectionBatch collect(Page page){
         try(var network=new PortalNetwork(page,mapper,"huawei.com",LIST,DETAIL)){
-            network.navigate(recordUrl());var captures=network.await(LIST,2);
+            network.navigate(recordUrl());var captures=network.await(LIST,rows->{
+                Set<String> found=new HashSet<>();
+                for(var row:rows){var parameters=network.parameters(row.request());if("CR".equals(parameters.get("recruitType")))found.add(parameters.get("statusType"));}
+                return found.containsAll(Set.of("1","0"));
+            });
             Map<String,PortalNetwork.Captured> groups=new HashMap<>();
             for(var c:captures){var params=network.parameters(c.request());if("CR".equals(params.get("recruitType")))groups.put(params.get("statusType"),c);}
             if(!groups.keySet().containsAll(Set.of("1","0")))throw invalid();
@@ -37,7 +41,7 @@ public class HuaweiAdapter implements PlatformAdapter {
                 rows.add(parser.parse(application,process,group.equals("0")));
             }
             unique(rows);return new CollectionBatch(List.copyOf(rows),true);
-        }catch(CollectionException e){throw e;}catch(TimeoutError e){throw new CollectionException("NETWORK_TIMEOUT","华为招聘读取超时，本次保留上次进度。");}
-        catch(Exception e){throw new CollectionException("SOURCE_ERROR","华为招聘采集失败，请重新登录或稍后重试。");}
+        }catch(Exception e){throw CollectionFailures.from(e);}
+
     }
 }
